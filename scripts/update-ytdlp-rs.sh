@@ -11,7 +11,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-tag="${1:-v1.0.0-rc.2}"
+tag="${1:-v1.0.1}"
 repository="aagedal/yt-dlp-rs"
 target="aarch64-apple-darwin"
 asset="yt-dlp-rs-${tag}-${target}.tar.gz"
@@ -60,7 +60,7 @@ if /usr/bin/otool -L "$helper" | /usr/bin/awk 'NR > 1 && $1 !~ /^\/(usr\/lib|Sys
 fi
 version_output="$("$helper" --version)"
 expected_version="yt-dlp-rs ${tag#v}"
-if [[ "$version_output" != "$expected_version" ]]; then
+if [[ "$version_output" != "$expected_version" && "$version_output" != "$expected_version ("* ]]; then
     echo "Unexpected --version output '$version_output' (expected '$expected_version')." >&2
     exit 1
 fi

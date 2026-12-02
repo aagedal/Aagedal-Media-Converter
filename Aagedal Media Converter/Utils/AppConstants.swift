@@ -811,7 +811,7 @@ enum AppConstants {
     /// Includes pre-releases (betas and release candidates).
     static let ytdlpRSGitHubReleasesURL = "https://api.github.com/repos/aagedal/yt-dlp-rs/releases?per_page=20"
     /// Version of `Binaries/yt-dlp-rs`; scripts/update-ytdlp-rs.sh keeps it in sync.
-    static let bundledYTDLPRSVersion = "1.0.0-rc.2"
+    static let bundledYTDLPRSVersion = "1.0.1"
     /// Oldest yt-dlp-rs that records `--live-from-start` (stopped with SIGINT) and
     /// supports `--growing-file`. A pinned older update keeps those on yt-dlp.
     static let ytdlpRSLiveRecordingMinimumVersion = "0.6.0-beta.1"

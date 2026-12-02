@@ -65,7 +65,7 @@
 ### Downloads
 
 - yt-dlp-rs is on by default for supported sites, with yt-dlp as the fallback. If you turned the setting off, it stays off.
-- Updated yt-dlp-rs to 1.0.0-rc.2, a release candidate for its first stable release. It now also handles Instagram posts with photos and video, the start time of scheduled live streams, and audio-only downloads. Stopping a live stream recorded from its start now keeps the picture and sound the same length; before, the video could stop minutes before the audio.
+- Updated yt-dlp-rs to 1.0.1 (tracking yt-dlp 2026.11.23). It now also handles Instagram posts with photos and video, the start time of scheduled live streams, and audio-only downloads. Stopping a live stream recorded from its start keeps the picture and sound the same length; before, the video could stop minutes before the audio. Timecoded clip downloads also align cleanly to the first frame in DaVinci Resolve.
 - Live streams recorded as growing files keep their length and timecode in a DaVinci Resolve timeline when the recording stops. Before, the title and other metadata were added by rewriting the finished file, and a clip already edited into a timeline could end at the wrong time. A recording from the start of a stream that has been live for more than five days now gets the timecode of its first frame.
 - A stopped growing-file recording now shows its full length in the queue, not about one second. Updated SwiftMediaMetadata to 3.1.4, which counts every fragment of a fragmented MP4 or MOV file, so these files also get the right frame count, frame rate and bitrate.
 - Downloading a video that is already in the output folder shows File already exists with a Redownload button again, instead of adding the existing file as a new download.
@@ -82,6 +82,7 @@
 
 - The timeline editor now also opens for groups without Merge, such as a camera card imported as separate clips. Trim, split, reorder and cut ranges the same way; each clip is still saved as its own file. The timecode shows the selected clip's output timecode, and markers, which only merged files carry, can't be added.
 - Clips split from one source in a group without Merge get their own output names (`_2`, `_3`, …), so they no longer save over each other.
+- Timeline handle trimming, Q/W ripple trims, splits and range selections now work on Stream Copy clips whose container AVFoundation cannot scan for keyframes (such as P2 MXF and MKV), falling back to frame snapping. Opening a clip's Trim window from the group editor attaches the sheet to the group editor window instead of pulling the main window in front, and closing the main window hides it instead of clearing the queue.
 
 ### Screen recording
 
@@ -95,6 +96,8 @@
 ### Other fixes
 
 - Multi-file batches now show progress only on the file currently encoding instead of advancing every queued row together, and high-frame-rate clips (50/60 fps) no longer jump to 100% and back down before finishing.
+- Cancelling a single file from its row in a multi-file queue now cancels only that file and continues encoding the rest; the toolbar Cancel button still cancels the whole queue.
+- Resetting a single finished, failed or cancelled item from its row button, right-click menu or ⌘R works again, including for items run through the shared job engine and items inside encoding groups.
 - TV (HEVC 10-bit 4:2:2) and TV (AVC-Intra MXF) exports set to 50i or 59.94i have 25 or 29.97 frames per second, each holding two fields. They used to have twice as many frames, every one repeated, at 50 or 59.94 frames per second.
 - Exports with Export matte sidecar turned on always write the `_matte` file. Some ordinary queue conversions went through the shared job engine, which left it out.
 - Interlaced H.264 and AVC-Intra copied or encoded to MOV keep their field order. FFmpeg left out the QuickTime field-order atom for H.264, so editing apps could treat these files as progressive. MP4 is unchanged.

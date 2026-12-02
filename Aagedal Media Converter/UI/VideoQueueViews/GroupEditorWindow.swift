@@ -121,8 +121,15 @@ final class GroupEditorWindowController: NSObject, NSWindowDelegate {
     // MARK: NSWindowDelegate
 
     func windowWillClose(_ notification: Notification) {
+        let closingWindow = currentWindow
         currentWindow = nil
         hostingView = nil
+        let otherVisibleWindows = NSApp.windows.filter {
+            $0 !== closingWindow && $0.isVisible && $0.canBecomeKey
+        }
+        if otherVisibleWindows.isEmpty {
+            _ = MainWindowCoordinator.shared.showMainWindow()
+        }
     }
 
     private func fitWindowToScreen(_ window: NSWindow) {
@@ -266,6 +273,7 @@ struct GroupEditorView: View {
     var onDismissApplicationJobSource: ((ApplicationJobID, Int) -> Void)? = nil
 
     @State private var selectedClipIDs: Set<UUID> = []
+    @State private var trimSheetItemID: UUID?
 
     private var effectivePreset: ExportPreset { group.preset ?? globalPreset }
 
@@ -283,19 +291,34 @@ struct GroupEditorView: View {
             Divider()
             // Without a merge the timeline edits each clip's trim; every clip is saved on its own.
             StitchingEditorView(group: $group, isStreamCopy: effectivePreset == .streamCopy,
-                                mergesClips: group.concatEnabled, selectedClipIDs: $selectedClipIDs) {
+                                mergesClips: group.concatEnabled, isTrimSheetOpen: trimSheetItemID != nil,
+                                selectedClipIDs: $selectedClipIDs) {
                 itemList
             }
             Divider()
             footer
         }
         .background(Color(nsColor: .windowBackgroundColor))
+        .sheet(isPresented: Binding(
+            get: { trimSheetItemID != nil },
+            set: { if !$0 { trimSheetItemID = nil } }
+        )) {
+            if let id = trimSheetItemID,
+               let index = group.items.firstIndex(where: { $0.id == id }) {
+                PreviewPlayerView(item: $group.items[index])
+            }
+        }
         .onAppear {
             onTitleChange(group.name)
             group.separateClipOutputNames(preset: effectivePreset)
         }
         // Splitting or cutting a range adds clips from the same source.
-        .onChange(of: group.items.map(\.id)) { _, _ in group.separateClipOutputNames(preset: effectivePreset) }
+        .onChange(of: group.items.map(\.id)) { _, ids in
+            if let id = trimSheetItemID, !ids.contains(id) {
+                trimSheetItemID = nil
+            }
+            group.separateClipOutputNames(preset: effectivePreset)
+        }
         .onChange(of: group.concatEnabled) { _, _ in group.separateClipOutputNames(preset: effectivePreset) }
         .onChange(of: group.name) { _, newValue in
             onTitleChange(newValue)
@@ -338,7 +361,7 @@ struct GroupEditorView: View {
                     onRemove: { removeItem(id: item.id) },
                     onShowInFinder: { showInFinder(item: item) },
                     onCopyPath: { copyPath(for: item) },
-                    onOpenTrim: { onOpenTrim(item.id) },
+                    onOpenTrim: { trimSheetItemID = item.id },
                     onPlayFullscreen: { onPlayFullscreen(item.id) },
                     onOpenMetadata: { onOpenMetadata([item.id]) }
                 )

@@ -724,7 +724,7 @@
       "path": "build/attribution/yt-dlp-rs-mpl-crate-sources.tar.gz",
       "bytes": 143839,
       "sha256": "c07d9af076b5cee91cc44e89ec1fba37a2ac86f9004901330cc7da9462fe317e",
-      "url": "https://github.com/aagedal/yt-dlp-rs/blob/v1.0.0-rc.2/Cargo.lock"
+      "url": "https://github.com/aagedal/yt-dlp-rs/blob/v1.0.1/Cargo.lock"
     }
   ],
   "tools": [
@@ -1002,8 +1002,8 @@
     },
     {
       "path": "Aagedal Media Converter/Binaries/yt-dlp-rs",
-      "bytes": 30821920,
-      "sha256": "342615cf5e42bfa7c155396bdbef1f4e194b406944d954d07f57e362cb0a6ba2",
+      "bytes": 31103312,
+      "sha256": "46f01c9e464b7b4ea58326ee783328dcd0f9f48ec2dd19f2c1434906e6dba813",
       "mode": "0755",
       "architectures": [
         "arm64"
@@ -1014,7 +1014,7 @@
         "/usr/lib/libiconv.2.dylib"
       ],
       "component": "yt-dlp-rs",
-      "version": "1.0.0-rc.2",
+      "version": "1.0.1",
       "license": "Unlicense AND MIT AND Apache-2.0 AND MPL-2.0 AND ISC AND BSD-3-Clause AND Unicode-3.0 AND Zlib AND CDLA-Permissive-2.0",
       "licenseFile": "Licenses/yt-dlp-rs-LICENSE.txt",
       "requiredSourceComponents": [
@@ -1350,14 +1350,14 @@
     },
     {
       "path": "Licenses/yt-dlp-rs-LICENSE.txt",
-      "bytes": 3639948,
-      "sha256": "bbef11f7b4e9228a67fe05384d57eb5e79176a2a14d63836cbc8b7c04c27f387"
+      "bytes": 3639933,
+      "sha256": "b2edaabc976f53a079ba418670dbd2712c938960fac8446a398516d799f68e78"
     }
   ],
   "summary": {
     "toolCount": 13,
     "libraryCount": 12,
-    "totalBytes": 191281296,
+    "totalBytes": 191562688,
     "entriesMissingLocalLicenseFile": []
   }
 }

@@ -238,6 +238,38 @@ enum StitchingTimeline {
         return Int((seconds * rate).rounded())
     }
 
+    /// How a Stream Copy timeline edit should resolve a requested timestamp.
+    enum StreamCopyEditResolution: Equatable {
+        case keyframe(Double)
+        case frameFallback
+        case needsScan
+    }
+
+    /// Resolves a Stream Copy cut target against already-scanned keyframes.
+    /// Formats that AVFoundation cannot scan (`keyframesUnavailable == true`,
+    /// such as MXF / P2 cards and MKV) fall back to frame snapping instead of
+    /// silently blocking timeline trims, Q/W, splits, and range selections.
+    static func resolveStreamCopyEdit(
+        _ time: Double,
+        bounds: ClosedRange<Double>,
+        keyframeTimes: [Double],
+        scannedRanges: [ClosedRange<Double>],
+        keyframesUnavailable: Bool
+    ) -> StreamCopyEditResolution {
+        guard time.isFinite, bounds.lowerBound.isFinite, bounds.upperBound.isFinite,
+              bounds.lowerBound <= bounds.upperBound else { return .needsScan }
+        if keyframesUnavailable { return .frameFallback }
+        guard let region = scannedRanges.first(where: { $0.contains(time) }) else { return .needsScan }
+        let lower = max(region.lowerBound, bounds.lowerBound)
+        let upper = min(region.upperBound, bounds.upperBound)
+        guard lower <= upper else { return .needsScan }
+        guard let candidate = nearestKeyframe(time, in: keyframeTimes, bounds: lower...upper) else { return .needsScan }
+        let distance = abs(candidate - time)
+        if region.lowerBound > bounds.lowerBound, distance > time - region.lowerBound { return .needsScan }
+        if region.upperBound < bounds.upperBound, distance > region.upperBound - time { return .needsScan }
+        return .keyframe(candidate)
+    }
+
     static func trim(_ item: inout VideoItem, start: Bool, to value: Double) {
         guard value.isFinite, item.durationSeconds.isFinite, item.durationSeconds > 0 else { return }
         let rate = frameRate(for: item)
@@ -319,10 +351,12 @@ struct StitchingEditorView<FileList: View>: View {
     /// False when each clip is saved as its own file: timecode is shown per clip, and
     /// markers, which only merged files carry, can't be added.
     var mergesClips = true
+    var isTrimSheetOpen = false
     @State private var rangeMode = false
     @State private var selectedRange: ClipRange?
     @State private var keyframes: [URL: [Double]] = [:]
     @State private var keyframeSourceIdentities: [URL: TimelineKeyframeService.SourceIdentity] = [:]
+    @State private var keyframeUnavailableURLs: Set<URL> = []
     @State private var keyframeLoading = false
     @State private var keyframeScannedRanges: [URL: [ClosedRange<Double>]] = [:]
     @State private var keyframeEditTask: Task<Void, Never>?
@@ -630,6 +664,7 @@ struct StitchingEditorView<FileList: View>: View {
             let previewID = selectedID ?? group.items.first?.id
             let items = group.items
             for item in items {
+                guard !keyframeUnavailableURLs.contains(item.url) else { continue }
                 let points = [item.effectiveTrimStart, item.effectiveTrimEnd]
                     + (item.id == previewID ? [sourceTime] : [])
                 for point in points {
@@ -638,6 +673,7 @@ struct StitchingEditorView<FileList: View>: View {
                             url: item.url, around: point, duration: item.durationSeconds)
                         try Task.checkCancellation()
                         retainKeyframeScan(scan, for: item.url)
+                        if scan.status == .unavailable { break }
                         alignStoredStreamCopyTrims(for: item.id)
                     } catch { if Task.isCancelled { return } }
                 }
@@ -676,6 +712,9 @@ struct StitchingEditorView<FileList: View>: View {
         }
         .onChange(of: group.status) { _, status in
             if status == .converting { isPlaying = false; cancelClipDrag() }
+        }
+        .onChange(of: isTrimSheetOpen) { _, open in
+            if open { isPlaying = false }
         }
         .onChange(of: isDraggingClips) { _, dragging in
             if !dragging { cancelClipDrag(); clipDragCancelled = false }
@@ -722,12 +761,12 @@ struct StitchingEditorView<FileList: View>: View {
                 if keyframes[item.url]?.isEmpty == false {
                     Text("Trims and ranges snap to scanned keyframes. Keyframe ticks appear on the clip.")
                         .font(.caption).foregroundStyle(.secondary)
+                    Text("If a keyframe cannot be verified near an edit, that edit will not move.")
+                        .font(.caption).foregroundStyle(.secondary)
                 } else {
-                    Text(keyframeLoading ? "Finding keyframes…" : "Keyframes unavailable for this clip. Trim edits require a verified keyframe.")
+                    Text(keyframeLoading ? "Finding keyframes…" : "Keyframes unavailable for this clip. Using frame snapping.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Text("If a keyframe cannot be verified near an edit, that edit will not move.")
-                    .font(.caption).foregroundStyle(.secondary)
                 let requested = item.effectiveTrimStart
                 let display = StitchingTimeline.timeDisplay(requested, frameRate: StitchingTimeline.frameRate(for: item))
                 Text("Requested start: \(display)")
@@ -1176,18 +1215,27 @@ struct StitchingEditorView<FileList: View>: View {
             let upper = item.effectiveTrimEnd - frame
             guard lower <= upper else { return }
             let bounds = lower...upper
-            if let point = scannedKeyframe(location.sourceTime, item: item, bounds: bounds) {
+            switch resolveStreamCopyEdit(location.sourceTime, item: item, bounds: bounds) {
+            case .keyframe(let point):
                 performSplit(at: time + point - location.sourceTime)
-            } else {
+            case .frameFallback:
+                performSplit(at: time)
+            case .needsScan:
                 keyframeEditTask?.cancel()
                 keyframeEditTask = Task { @MainActor in
                     guard let scan = try? await TimelineKeyframeService.shared.scan(
                         url: item.url, around: location.sourceTime, duration: item.durationSeconds),
                         !Task.isCancelled else { return }
                     retainKeyframeScan(scan, for: item.url)
-                    guard let current = group.items.first(where: { $0.id == item.id }),
-                          let point = scannedKeyframe(location.sourceTime, item: current, bounds: bounds) else { return }
-                    performSplit(at: time + point - location.sourceTime)
+                    guard let current = group.items.first(where: { $0.id == item.id }) else { return }
+                    switch resolveStreamCopyEdit(location.sourceTime, item: current, bounds: bounds) {
+                    case .keyframe(let point):
+                        performSplit(at: time + point - location.sourceTime)
+                    case .frameFallback:
+                        performSplit(at: time)
+                    case .needsScan:
+                        break
+                    }
                 }
             }
             return
@@ -1218,9 +1266,15 @@ struct StitchingEditorView<FileList: View>: View {
         if keyframeSourceIdentities[url] != scan.sourceIdentity || scan.sourceIdentity == nil {
             keyframes[url] = []
             keyframeScannedRanges[url] = []
+            keyframeUnavailableURLs.remove(url)
         }
         keyframeSourceIdentities[url] = scan.sourceIdentity
+        if scan.status == .unavailable {
+            keyframeUnavailableURLs.insert(url)
+            return
+        }
         guard scan.status == .complete, let region = scan.scannedRange else { return }
+        keyframeUnavailableURLs.remove(url)
         keyframes[url] = Array(Set((keyframes[url] ?? []) + scan.times)).sorted()
         let regions = ((keyframeScannedRanges[url] ?? []) + [region]).sorted { $0.lowerBound < $1.lowerBound }
         var merged: [ClosedRange<Double>] = []
@@ -1254,25 +1308,34 @@ struct StitchingEditorView<FileList: View>: View {
         }
     }
 
+    private func resolveStreamCopyEdit(_ time: Double, item: VideoItem, bounds: ClosedRange<Double>) -> StitchingTimeline.StreamCopyEditResolution {
+        StitchingTimeline.resolveStreamCopyEdit(
+            time,
+            bounds: bounds,
+            keyframeTimes: keyframes[item.url] ?? [],
+            scannedRanges: keyframeScannedRanges[item.url] ?? [],
+            keyframesUnavailable: keyframeUnavailableURLs.contains(item.url)
+        )
+    }
+
     private func scannedKeyframe(_ time: Double, item: VideoItem, bounds: ClosedRange<Double>) -> Double? {
-        guard let region = keyframeScannedRanges[item.url]?.first(where: { $0.contains(time) }) else { return nil }
-        let lower = max(region.lowerBound, bounds.lowerBound)
-        let upper = min(region.upperBound, bounds.upperBound)
-        guard lower <= upper else { return nil }
-        guard let candidate = StitchingTimeline.nearestKeyframe(time, in: keyframes[item.url] ?? [], bounds: lower...upper) else { return nil }
-        // An uninspected adjacent region may contain a closer point. Fall back to
-        // frame snapping until the local search can establish the nearest candidate.
-        let distance = abs(candidate - time)
-        if region.lowerBound > bounds.lowerBound, distance > time - region.lowerBound { return nil }
-        if region.upperBound < bounds.upperBound, distance > region.upperBound - time { return nil }
-        return candidate
+        if case .keyframe(let candidate) = resolveStreamCopyEdit(time, item: item, bounds: bounds) {
+            return candidate
+        }
+        return nil
     }
 
     private func rangeBoundary(_ item: VideoItem, value: Double) -> Double? {
         let bounds = item.effectiveTrimStart...item.effectiveTrimEnd
         let clamped = min(bounds.upperBound, max(bounds.lowerBound, value))
         if clamped == bounds.lowerBound || clamped == bounds.upperBound { return clamped }
-        if isStreamCopy { return scannedKeyframe(clamped, item: item, bounds: bounds) }
+        if isStreamCopy {
+            switch resolveStreamCopyEdit(clamped, item: item, bounds: bounds) {
+            case .keyframe(let candidate): return candidate
+            case .frameFallback: break
+            case .needsScan: return nil
+            }
+        }
         let rate = StitchingTimeline.frameRate(for: item)
         return min(bounds.upperBound, max(bounds.lowerBound, rate.map { (clamped * $0).rounded() / $0 } ?? clamped))
     }
@@ -1363,27 +1426,43 @@ struct StitchingEditorView<FileList: View>: View {
                 applyKeyframeTrim(id, start: true, point: 0)
             } else if !start && value >= item.durationSeconds {
                 applyKeyframeTrim(id, start: false, point: item.durationSeconds)
-            } else if let point = scannedKeyframe(value, item: item, bounds: bounds) {
-                applyKeyframeTrim(id, start: start, point: point)
             } else {
-                keyframeEditTask = Task { @MainActor in
-                    guard let scan = try? await TimelineKeyframeService.shared.scan(
-                        url: item.url, around: value, duration: item.durationSeconds),
-                        !Task.isCancelled else { return }
-                    retainKeyframeScan(scan, for: item.url)
-                    guard let current = group.items.first(where: { $0.id == id }),
-                          current.url == item.url else { return }
-                    let currentGap = 1 / (StitchingTimeline.frameRate(for: current) ?? 100)
-                    let currentBounds = start ? 0...max(0, current.effectiveTrimEnd - currentGap)
-                        : min(current.durationSeconds, current.effectiveTrimStart + currentGap)...current.durationSeconds
-                    guard let point = scannedKeyframe(value, item: current, bounds: currentBounds) else { return }
+                switch resolveStreamCopyEdit(value, item: item, bounds: bounds) {
+                case .keyframe(let point):
                     applyKeyframeTrim(id, start: start, point: point)
+                case .frameFallback:
+                    applyFrameTrim(id, start: start, value: value)
+                case .needsScan:
+                    keyframeEditTask = Task { @MainActor in
+                        guard let scan = try? await TimelineKeyframeService.shared.scan(
+                            url: item.url, around: value, duration: item.durationSeconds),
+                            !Task.isCancelled else { return }
+                        retainKeyframeScan(scan, for: item.url)
+                        guard let current = group.items.first(where: { $0.id == id }),
+                              current.url == item.url else { return }
+                        let currentGap = 1 / (StitchingTimeline.frameRate(for: current) ?? 100)
+                        let currentBounds = start ? 0...max(0, current.effectiveTrimEnd - currentGap)
+                            : min(current.durationSeconds, current.effectiveTrimStart + currentGap)...current.durationSeconds
+                        switch resolveStreamCopyEdit(value, item: current, bounds: currentBounds) {
+                        case .keyframe(let point):
+                            applyKeyframeTrim(id, start: start, point: point)
+                        case .frameFallback:
+                            applyFrameTrim(id, start: start, value: value)
+                        case .needsScan:
+                            break
+                        }
+                    }
                 }
             }
         } else {
-            StitchingTimeline.trim(&group.items[index], start: start, to: value)
-            seek(id, to: start ? group.items[index].effectiveTrimStart : group.items[index].effectiveTrimEnd)
+            applyFrameTrim(id, start: start, value: value)
         }
+    }
+
+    private func applyFrameTrim(_ id: UUID, start: Bool, value: Double) {
+        guard let index = group.items.firstIndex(where: { $0.id == id }) else { return }
+        StitchingTimeline.trim(&group.items[index], start: start, to: value)
+        seek(id, to: start ? group.items[index].effectiveTrimStart : group.items[index].effectiveTrimEnd)
     }
 
     private func applyKeyframeTrim(_ id: UUID, start: Bool, point: Double) {
@@ -1671,7 +1750,8 @@ private struct StitchingTimelineClip<ReorderGesture: Gesture>: View {
             .frame(width: 3, height: 40)
             .padding(2)
             .background(Color.black, in: RoundedRectangle(cornerRadius: 3))
-            .frame(width: 14, height: 68)
+            .frame(width: 14)
+            .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
                 .onChanged { value in

@@ -1168,6 +1168,7 @@ final class VideoFileCellView: NSTableCellView, NSTextFieldDelegate {
         if isFirstConfigure
             || prev?.isCompactMode != config.isCompactMode
             || prev?.status != config.status
+            || prev?.applicationJobID != config.applicationJobID
             || prev?.isQueuedInApplicationJob != config.isQueuedInApplicationJob
             || prev?.isDownloading != config.isDownloading
             || prev?.scheduledDownloadTime != config.scheduledDownloadTime || prev?.isQueuedForDownload != config.isQueuedForDownload
@@ -1305,7 +1306,7 @@ final class VideoFileCellView: NSTableCellView, NSTextFieldDelegate {
         }
 
         // Context menu — only rebuild when needed
-        if isFirstConfigure || prev?.status != config.status || prev?.recursiveEncodingGenerations != config.recursiveEncodingGenerations || prev?.preset != config.preset || prev?.mergeClipsEnabled != config.mergeClipsEnabled {
+        if isFirstConfigure || prev?.status != config.status || prev?.applicationJobID != config.applicationJobID || prev?.recursiveEncodingGenerations != config.recursiveEncodingGenerations || prev?.preset != config.preset || prev?.mergeClipsEnabled != config.mergeClipsEnabled {
             self.menu = buildContextMenu(config: config)
         }
 

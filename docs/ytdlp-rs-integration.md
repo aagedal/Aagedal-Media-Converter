@@ -18,7 +18,8 @@ recording (`--growing-file` with and without `--live-from-start`, `--live-from-s
 alone, SIGINT stops), DaVinci Resolve 21.2 import of growing files, and `-x` without
 ffprobe checked against `v1.0.0-rc.1` on YouTube (Al Jazeera and Sky News live),
 2026-11-13, and against `v1.0.0-rc.2` on 2026-11-14
-([details](ytdlp-rs-1.0-rc-validation-2026-11-13.md)).
+([details](ytdlp-rs-1.0-rc-validation-2026-11-13.md)); bundled binary updated to
+stable `v1.0.1` (tracking yt-dlp 2026.11.23) on 2026-11-29.
 Code: `Logic/YTDLP/YTDLPEngineRouter.swift` (routing, session failure memory,
 cleanup) and `YTDLPService.withEngineFallback`.
 

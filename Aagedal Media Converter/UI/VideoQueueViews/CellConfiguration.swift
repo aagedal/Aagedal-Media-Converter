@@ -167,6 +167,14 @@ struct VideoFileCellConfiguration: Equatable {
 // MARK: - Queue failure diagnostics
 
 extension VideoFileCellConfiguration {
+    /// Whether the row's encoding status can be reset back to waiting.
+    /// Terminal items (done, failed, cancelled) can be reset even when they
+    /// were executed via ApplicationJobService — resetting releases their
+    /// terminal job ownership and returns them to the editable queue.
+    var canResetStatus: Bool {
+        status != .waiting && status != .converting
+    }
+
     var canSuggestYTDLPUpdate: Bool {
         QueueFailureDiagnostics.canSuggestYTDLPUpdate(
             status: status, sourceURL: sourceURL, downloadError: downloadError,

@@ -1327,6 +1327,60 @@ final class TrimmedStreamCopyMergeTests: XCTestCase {
         return (process.terminationStatus, data, String(decoding: errorData.withLock { $0 }, as: UTF8.self))
     }
 
+    func testStreamCopyEditFallsBackToFrameSnappingWhenKeyframesUnavailable() {
+        // Formats AVFoundation can scan keep snapping to verified keyframes.
+        XCTAssertEqual(
+            StitchingTimeline.resolveStreamCopyEdit(
+                2.3,
+                bounds: 0...10,
+                keyframeTimes: [0, 2, 4, 6],
+                scannedRanges: [0...10],
+                keyframesUnavailable: false
+            ),
+            .keyframe(2)
+        )
+        // Before a scan has completed, request a scan rather than silently moving.
+        XCTAssertEqual(
+            StitchingTimeline.resolveStreamCopyEdit(
+                2.3,
+                bounds: 0...10,
+                keyframeTimes: [],
+                scannedRanges: [],
+                keyframesUnavailable: false
+            ),
+            .needsScan
+        )
+        // Formats AVFoundation cannot inspect (such as MXF / P2 cards and MKV)
+        // fall back to frame snapping so timeline handles, Q/W, split, and range edits work.
+        XCTAssertEqual(
+            StitchingTimeline.resolveStreamCopyEdit(
+                2.3,
+                bounds: 0...10,
+                keyframeTimes: [],
+                scannedRanges: [],
+                keyframesUnavailable: true
+            ),
+            .frameFallback
+        )
+    }
+
+    @MainActor
+    func testMainWindowCoordinatorHidesInsteadOfDestroyingUntilTermination() {
+        let coordinator = MainWindowCoordinator()
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        coordinator.attach(to: window)
+        XCTAssertFalse(window.isReleasedWhenClosed)
+        XCTAssertFalse(coordinator.windowShouldClose(window), "Closing the main window interactively must hide it rather than destroy ContentView state")
+
+        coordinator.allowCloseForTermination = true
+        XCTAssertTrue(coordinator.windowShouldClose(window), "Quitting the app must allow the main window to close")
+    }
+
     private nonisolated static func binding(_ storage: OSAllocatedUnfairLock<[VideoItem]>) -> Binding<[VideoItem]> {
         Binding(get: { storage.withLock { $0 } }, set: { value in storage.withLock { $0 = value } })
     }

@@ -258,6 +258,91 @@ final class ApplicationTerminationGate {
     }
 }
 
+/// Keeps the single main queue window alive when the user clicks its red close
+/// button so the queue, encoding groups, active conversions, and any open Group
+/// Editor bindings are never wiped. Clicking the Dock icon or closing the Group
+/// Editor brings the same window back; quitting the app still closes normally.
+@MainActor
+final class MainWindowCoordinator: NSObject, NSWindowDelegate {
+    static let shared = MainWindowCoordinator()
+
+    private weak var mainWindow: NSWindow?
+    // Only mutated on @MainActor in attach(to:) and only read on the main thread
+    // from AppKit's NSWindowDelegate forwarding hooks.
+    nonisolated(unsafe) private weak var originalDelegate: (any NSWindowDelegate)?
+    var allowCloseForTermination = false
+
+    override init() {
+        super.init()
+    }
+
+    func attach(to window: NSWindow) {
+        guard mainWindow !== window else { return }
+        mainWindow = window
+        window.isReleasedWhenClosed = false
+        if window.delegate !== self {
+            originalDelegate = window.delegate
+            window.delegate = self
+        }
+    }
+
+    @discardableResult
+    func showMainWindow() -> Bool {
+        guard let window = mainWindow else { return false }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        return true
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard sender === mainWindow else {
+            return originalDelegate?.windowShouldClose?(sender) ?? true
+        }
+        if allowCloseForTermination {
+            return originalDelegate?.windowShouldClose?(sender) ?? true
+        }
+        sender.orderOut(nil)
+        return false
+    }
+
+    nonisolated override func responds(to aSelector: Selector!) -> Bool {
+        if super.responds(to: aSelector) { return true }
+        guard Thread.isMainThread else { return false }
+        return originalDelegate?.responds(to: aSelector) ?? false
+    }
+
+    nonisolated override func forwardingTarget(for aSelector: Selector!) -> Any? {
+        if super.responds(to: aSelector) { return nil }
+        guard Thread.isMainThread else { return nil }
+        if let originalDelegate, originalDelegate.responds(to: aSelector) {
+            return originalDelegate
+        }
+        return nil
+    }
+}
+
+struct MainWindowAttachmentView: NSViewRepresentable {
+    func makeNSView(context: Context) -> WindowObserverNSView {
+        WindowObserverNSView()
+    }
+
+    func updateNSView(_ nsView: WindowObserverNSView, context: Context) {
+        nsView.attachIfNeeded()
+    }
+
+    final class WindowObserverNSView: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            attachIfNeeded()
+        }
+
+        func attachIfNeeded() {
+            guard let window else { return }
+            MainWindowCoordinator.shared.attach(to: window)
+        }
+    }
+}
+
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
     private var isFirstActivation = true
@@ -280,6 +365,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if runningCount > 0, Self.shouldConfirmQuitWhileEncoding, !Self.confirmQuitWhileEncoding(runningCount: runningCount) {
             return .terminateCancel
         }
+        MainWindowCoordinator.shared.allowCloseForTermination = true
         // Snapshot the queue before the session ends so running rows are offered again.
         LastSessionStore.shared.flush()
         EncodeHistoryStore.shared.endSession()
@@ -367,10 +453,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard !CaptureOverlayWindowController.shared.isShowing else { return false }
+        if !flag, MainWindowCoordinator.shared.showMainWindow() {
+            return false
+        }
+        return true
+    }
+
     @MainActor
     private func ensureMainWindowIsVisible() {
         let visibleWindows = NSApp.windows.filter { $0.isVisible && $0.canBecomeKey }
         guard visibleWindows.isEmpty else { return }
+        if MainWindowCoordinator.shared.showMainWindow() {
+            return
+        }
         openNewMainWindow()
     }
 
