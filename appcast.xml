@@ -780,5 +780,125 @@
             ]]></description>
         </item>
 
+            <item xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <title>Version 4.8.0</title>
+            <pubDate>Wed, 02 Dec 2026 22:37:39 +0100</pubDate>
+            <sparkle:version>606</sparkle:version>
+            <sparkle:shortVersionString>4.8.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <enclosure
+                url="https://github.com/aagedal/Aagedal-Media-Converter/releases/download/4.8.0/Aagedal_Media_Converter_4-8-0.zip"
+                length="145280389"
+                type="application/octet-stream"
+                sparkle:edSignature="Cq+xuV7yiFLWt9o5zpl/uvNeiNp0oUA5fV/9pGeFSZ3Dj2cPfSrfUrYJVk8VbBUr0zqRLEyjmyPfZIFTFeohCA==" />
+            <description><![CDATA[
+                <h3>Adjustments</h3>
+                <ul>
+                <li>New Adjustments… window for each queued file (right-click a file): rotate 90° or 180° and flip, change speed from 0.25× to 4× with pitch-preserved audio, fade the picture from or to black, fade audio in and out, offset the audio, and replace the audio or add tracks from another file. Added audio follows the trim and is fitted to the video's length.</li>
+                <li>Burn in subtitles from a text track or an SRT, ASS or VTT file, with font size, outline or box, and position. Picture subtitles (PGS, DVD) can't be burned in; convert them with subtitle OCR first.</li>
+                <li>Adjustments need a re-encoding preset. Stream Copy, DCP, IMF, AV2, merges and generated waveform video refuse files with adjustments before encoding starts. Image Sequence takes picture adjustments only, since its WAV file is written without them. Recursive encoding applies adjustments to the first generation only. Speed changes leave out soft subtitles and chapters.</li>
+                </ul>
+                <h3>Loudness normalization</h3>
+                <ul>
+                <li>New Loudness Normalization setting in Settings › Presets: EBU R128, ATSC A/85, −14 LUFS, −16 LUFS or a custom target, with a per-file override.</li>
+                <li>Each audio track is measured first, then the encode brings it to the target, with a plain gain change wherever the audio allows it. Presets that don't set a sample rate keep the source's. Presets with mono tracks (AVC-Intra, XDCAM, split-to-mono routing) are measured before the split, so the balance between channels is kept.</li>
+                <li>The setting is skipped for outputs it can't apply to. Shortcuts and agent jobs don't use it.</li>
+                </ul>
+                <h3>New presets</h3>
+                <ul>
+                <li>DNxHR LB, SQ, HQ, HQX and 444, in MOV or MXF.</li>
+                <li>XDCAM HD422: 50 Mbps MPEG-2 4:2:2 in MXF, 1080i, 1080p and 720p, with 4 or 8 mono PCM tracks.</li>
+                <li>VP9 / WebM with a quality (CRF) setting, 8 or 10-bit, and Opus audio.</li>
+                <li>CineForm: 10-bit 4:2:2, 12-bit RGB or RGB with alpha, quality from Low to Film Scan 3+.</li>
+                <li>Agent access lists the new presets too.</li>
+                </ul>
+                <h3>Trim waveform</h3>
+                <ul>
+                <li>The waveform is much sharper. Each audio track is read at full rate, so short sounds show up as separate peaks, and a lighter core shows the average level. Waveforms load faster, draw in from left to right while they load, and other audio tracks are only read when you select them.</li>
+                <li>A line across the waveform replaces the Waveform height menu. Drag it to enlarge the waveform (up to +24 dB); double-click resets it.</li>
+                <li>Turn on Apply volume to export to use the same line as the file's export volume, from −30 to +24 dB. The waveform shows the new level, peaks that would clip are marked in yellow, and playback in the Trim view follows the volume. While loudness normalization applies to the file, the line is disabled, since normalization would undo it.</li>
+                <li>New Log scale option draws the waveform in dB down to −60 dB, so quiet passages stay readable.</li>
+                </ul>
+                <h3>Analysis</h3>
+                <ul>
+                <li>Media Analysis › Video can detect black frames and scene cuts. Click a result to jump to it; scene cuts show a thumbnail. Results can be exported as JSON or as markers in a DaVinci Resolve EDL.</li>
+                </ul>
+                <h3>Keyboard shortcuts</h3>
+                <ul>
+                <li>Settings › Shortcuts is now a shortcut editor. An on-screen keyboard, labelled for your keyboard layout, colours each key by the command it runs; click or hold ⌘ ⌥ ⌃ ⇧ to see the other combinations, and click a key to list everything it does.</li>
+                <li>Shortcuts in the main window, the trim view and the fullscreen player can all be changed, separately, so a key can do different things in each. Each command can have two shortcuts. Record one in the command list or drag a command onto a key; reserved keys are explained, and a key that is taken can be reassigned.</li>
+                <li>Save sets of shortcuts as presets, switch between them, and share them as .amckeys files to import on another Mac.</li>
+                <li>Menu items show the shortcuts you choose. Option shortcuts no longer fire while you type in a comment field, so ⌥ characters can be typed there, and neither do Control keys that edit text, such as ⌃D and ⌃K. Shortcuts customised in earlier versions are kept.</li>
+                <li>On keyboard layouts that don't type Latin letters, such as Russian or Greek, and on French layouts for digits, a letter or digit shortcut also works from the key in that position on a U.S. keyboard, in the trim view too. Shortcuts recorded on such a layout keep working after a switch to another layout.</li>
+                </ul>
+                <h3>Whisper transcription</h3>
+                <ul>
+                <li>Whisper now hears only the speech. The built-in Silero voice detector finds where people talk, and silence and music are left out, so Whisper no longer invents text in them and its timestamps no longer drift after long pauses.</li>
+                <li>Word timing can be refined with a wav2vec2 aligner for the language, so subtitles start and end with the speech. Aligners for Norwegian (Bokmål and Nynorsk), Swedish, English, German, Spanish, French, Italian and Portuguese are downloaded per language in Settings › Transcription, as 8-bit models (about half the size, same timing to within 20 ms) or the 16-bit originals.</li>
+                <li>Subtitle cues are laid out by the app: the Max line length setting now works, cues keep to two lines, break at sentence and clause ends and stay on screen long enough to read.</li>
+                <li>Speaker changes: a question and a short reply share a subtitle with "– " dialogue dashes, or subtitles can name the speakers (Speaker 1, Speaker 2). Up to eight speakers are told apart by NVIDIA's Nemotron 3 Diarization model, run by NeMo Speech (a 107 MB download on first use).</li>
+                <li>Faster transcription now switches between 30- and 20-second chunks; the old 3-second chunks are gone, which improves recognition.</li>
+                <li>New Names and terms field: Whisper reads them before each part of the audio, which nudges it toward your spelling of names and places.</li>
+                <li>With Language set to Auto, word timing uses the language Whisper detected.</li>
+                <li>Japanese, Chinese and Korean subtitles: Japanese and Chinese are no longer one long "word" per phrase. They are split into words, joined without spaces, and lines break between words, not before particles. Lines are shorter (13 characters for Japanese and 16 for Chinese and Korean at the default line length), reading times follow those languages, sentences and clauses end at 。！？、，, and Whisper's ASCII commas in Chinese and Japanese become full-width.</li>
+                <li>The bundled FFmpeg has an updated whisper filter: correctly escaped output, an initial prompt, and word confidence and language in its word list. A failed transcription now stops with an error instead of leaving partial subtitles.</li>
+                </ul>
+                <h3>Encode history and statistics</h3>
+                <ul>
+                <li>Encode history can be synced between Macs (Settings › History, off by default) through the settings-sync folder. Each Mac writes only its own file, so syncing never conflicts. The history shows which Mac encoded each file, Statistics can show one Mac or all of them, and Macs you no longer use can be removed. Clear History affects only this Mac.</li>
+                <li>Statistics open in their own resizable window with a larger chart, and export the selected period and Mac as a PDF report, a summary CSV or a CSV with one row per encode.</li>
+                <li>The Settings window can be resized and opens taller.</li>
+                </ul>
+                <h3>MPV preview</h3>
+                <ul>
+                <li>Updated MPV to 0.42.0 in a new build of MPVKit with FFmpeg 9.0.2 and libplacebo 7.387.0. HTTPS streams previewed through MPV, such as clip previews from downloads, now have their certificates checked.</li>
+                <li>The Playback audio meter (β) shows each reading when the playhead reaches the measured audio. It used to run several seconds ahead of what you heard.</li>
+                </ul>
+                <h3>Downloads</h3>
+                <ul>
+                <li>yt-dlp-rs is on by default for supported sites, with yt-dlp as the fallback. If you turned the setting off, it stays off.</li>
+                <li>Updated yt-dlp-rs to 1.0.1 (tracking yt-dlp 2026.11.23). It now also handles Instagram posts with photos and video, the start time of scheduled live streams, and audio-only downloads. Stopping a live stream recorded from its start keeps the picture and sound the same length; before, the video could stop minutes before the audio. Timecoded clip downloads also align cleanly to the first frame in DaVinci Resolve.</li>
+                <li>Live streams recorded as growing files keep their length and timecode in a DaVinci Resolve timeline when the recording stops. Before, the title and other metadata were added by rewriting the finished file, and a clip already edited into a timeline could end at the wrong time. A recording from the start of a stream that has been live for more than five days now gets the timecode of its first frame.</li>
+                <li>A stopped growing-file recording now shows its full length in the queue, not about one second. Updated SwiftMediaMetadata to 3.1.4, which counts every fragment of a fragmented MP4 or MOV file, so these files also get the right frame count, frame rate and bitrate.</li>
+                <li>Downloading a video that is already in the output folder shows File already exists with a Redownload button again, instead of adding the existing file as a new download.</li>
+                <li>Cancelling a live stream recorded from its start with yt-dlp-rs gives it up to 10 seconds to finish the file, instead of 2.</li>
+                </ul>
+                <h3>P2 cards</h3>
+                <ul>
+                <li>P2 clips are now rewrapped into one OP1a MXF file per recording instead of Matroska, so Stream Copy keeps them as MXF by default, ready for Avid, Premiere and Resolve. The AVC-Intra class, field order, timecode and every audio channel are kept, and merging clips from a card gives one MXF too.</li>
+                <li>Import Camera Card shows a Container menu when Stream Copy is selected, so the clips can be written as MOV, MP4 or MKV instead. It is the same setting as in Settings › Presets.</li>
+                <li>A clip that can't be rewrapped into MXF is still copied into Matroska as before. Cards imported with an earlier version are rewrapped again the next time they are imported.</li>
+                <li>The recording-date review uses the date in each clip's P2 metadata.</li>
+                </ul>
+                <h3>Group editor</h3>
+                <ul>
+                <li>The timeline editor now also opens for groups without Merge, such as a camera card imported as separate clips. Trim, split, reorder and cut ranges the same way; each clip is still saved as its own file. The timecode shows the selected clip's output timecode, and markers, which only merged files carry, can't be added.</li>
+                <li>Clips split from one source in a group without Merge get their own output names (<code>_2</code>, <code>_3</code>, …), so they no longer save over each other.</li>
+                <li>Timeline handle trimming, Q/W ripple trims, splits and range selections now work on Stream Copy clips whose container AVFoundation cannot scan for keyframes (such as P2 MXF and MKV), falling back to frame snapping. Opening a clip's Trim window from the group editor attaches the sheet to the group editor window instead of pulling the main window in front, and closing the main window hides it instead of clearing the queue.</li>
+                </ul>
+                <h3>Screen recording</h3>
+                <ul>
+                <li>Recordings keep their exact frame rate. 25 fps used to come out at about 24 fps and 29.97 at about 29.3, and Auto now records a 59.94 Hz display at 59.94 rather than 60. Growing recordings no longer lose frames, and every file of a multi-screen recording ends when you press Stop.</li>
+                <li>The display stays awake while recording and while waiting for a scheduled recording. An idle display used to lock the screen, and the recording then captured nothing.</li>
+                <li>Schedule several recordings in a row, and edit them before they start. Recordings can't overlap. Record mode stays open between and after scheduled recordings, and the saved files are offered together when it closes. An Escape typed in another app no longer cancels the schedule.</li>
+                <li>The recording overlay can extend or cancel the auto-stop, like the menu-bar item. The total recording time no longer flickers between two values.</li>
+                <li>The saved-files dialog lists only the recordings from that session, not every one since the app started.</li>
+                <li>Fixed a square outline around the recording overlay, a virtual display showing no preview after a recording, and the overlay ignoring clicks after Cmd-Ctrl-F made an app full screen.</li>
+                </ul>
+                <h3>Other fixes</h3>
+                <ul>
+                <li>Multi-file batches now show progress only on the file currently encoding instead of advancing every queued row together, and high-frame-rate clips (50/60 fps) no longer jump to 100% and back down before finishing.</li>
+                <li>Cancelling a single file from its row in a multi-file queue now cancels only that file and continues encoding the rest; the toolbar Cancel button still cancels the whole queue.</li>
+                <li>Resetting a single finished, failed or cancelled item from its row button, right-click menu or ⌘R works again, including for items run through the shared job engine and items inside encoding groups.</li>
+                <li>TV (HEVC 10-bit 4:2:2) and TV (AVC-Intra MXF) exports set to 50i or 59.94i have 25 or 29.97 frames per second, each holding two fields. They used to have twice as many frames, every one repeated, at 50 or 59.94 frames per second.</li>
+                <li>Exports with Export matte sidecar turned on always write the <code>_matte</code> file. Some ordinary queue conversions went through the shared job engine, which left it out.</li>
+                <li>Interlaced H.264 and AVC-Intra copied or encoded to MOV keep their field order. FFmpeg left out the QuickTime field-order atom for H.264, so editing apps could treat these files as progressive. MP4 is unchanged.</li>
+                <li>Corrected about 2,750 translations in all nine languages, Norwegian included: wrong word senses (a crop as in farming, a share as in stocks), leftover English and inconsistent terms.</li>
+                <li>Updated the bundled FFmpeg to 9.1, with the same libraries and the app's own changes (the whisper filter, JPEG 2000 size limits for DCP and IMF, and the MOV field order for H.264).</li>
+                <li>Updated Sparkle, the app updater, to 2.10.1. Its installer now runs its progress helper from inside the app instead of copying it to a cache folder.</li>
+                </ul>
+            ]]></description>
+        </item>
+
     </channel>
 </rss>
