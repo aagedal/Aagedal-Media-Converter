@@ -568,9 +568,9 @@ struct YTDLPSettingsView: View {
     // MARK: - yt-dlp-rs Section
 
     private var ytdlpRSSection: some View {
-        Section(header: Text("yt-dlp-rs (Beta)")) {
+        Section(header: Text("yt-dlp-rs")) {
             VStack(alignment: .leading, spacing: 12) {
-                Toggle("Use yt-dlp-rs for supported sites (beta)", isOn: $ytdlpRSEnabled)
+                Toggle("Use yt-dlp-rs for supported sites", isOn: $ytdlpRSEnabled)
                     .toggleStyle(SwitchToggleStyle())
 
                 Text("yt-dlp-rs is a native Rust port of yt-dlp included with the app. When it is on, supported sites download with yt-dlp-rs; if a site is not supported or yt-dlp-rs fails, the download automatically falls back to yt-dlp.")

@@ -246,6 +246,7 @@ struct ContentView: View {
     /// "GroupEditorWindow" so we exclude it explicitly; any other titled,
     /// canBecomeMain window is treated as the host.
     private func bringMainWindowForward() {
+        if MainWindowCoordinator.shared.showMainWindow() { return }
         let main = NSApp.windows.first { window in
             guard window.canBecomeMain, window.isVisible else { return false }
             if window.frameAutosaveName == "GroupEditorWindow" { return false }
@@ -502,6 +503,7 @@ struct ContentView: View {
             onDoubleClick: { isFileImporterPresented = true },
             onDelete: handleFileDeletion,
             onReset: handleFileReset,
+            onResetGroupItem: handleGroupItemReset,
             onCancelApplicationJob: { jobID in
                 Task { _ = try? await ApplicationJobService.shared.requestCancellation(jobID) }
             },
@@ -573,9 +575,10 @@ struct ContentView: View {
                 // progress callback fires into an items array that no longer
                 // contains the uploading item (caused index-out-of-range crash).
                 if let group = encodingGroups.first(where: { $0.id == groupID }) {
-                    for jobID in Set(group.items.compactMap(\.applicationJobID)) {
-                        dismissedApplicationJobIDs.insert(jobID)
-                        Task { _ = try? await ApplicationJobService.shared.requestCancellation(jobID) }
+                    let groupJobIDs = Set(group.items.compactMap(\.applicationJobID))
+                    dismissedApplicationJobIDs.formUnion(groupJobIDs)
+                    if !groupJobIDs.isEmpty {
+                        Task { _ = try? await ApplicationJobService.shared.requestCancellation(groupJobIDs) }
                     }
                     for item in group.items {
                         if item.uploadStatus.isActive {
@@ -599,17 +602,18 @@ struct ContentView: View {
                 Task { await addFilesToGroup(groupID: groupID) }
             },
             onResetGroup: { groupID in
-                guard !isAnyConversionActive else { return }
-                if let gi = encodingGroups.firstIndex(where: { $0.id == groupID }) {
-                    for ii in encodingGroups[gi].items.indices where encodingGroups[gi].items[ii].status != .waiting {
-                        if let operationID = encodingGroups[gi].items[ii].analyticsOperationID {
-                            Task { await AnalyticsService.shared.cancelAnalysis(operationID: operationID) }
-                        }
-                        if let source = ApplicationJobRowProjection.releaseTerminalOwnership(of: &encodingGroups[gi].items[ii]) {
-                            dismissedApplicationJobSources.insert(source)
-                        }
-                        encodingGroups[gi].items[ii].resetConversionState()
+                guard let gi = encodingGroups.firstIndex(where: { $0.id == groupID }),
+                      encodingGroups[gi].status != .converting else { return }
+                for ii in encodingGroups[gi].items.indices
+                    where encodingGroups[gi].items[ii].status != .waiting
+                        && encodingGroups[gi].items[ii].status != .converting {
+                    if let operationID = encodingGroups[gi].items[ii].analyticsOperationID {
+                        Task { await AnalyticsService.shared.cancelAnalysis(operationID: operationID) }
                     }
+                    if let source = ApplicationJobRowProjection.releaseTerminalOwnership(of: &encodingGroups[gi].items[ii]) {
+                        dismissedApplicationJobSources.insert(source)
+                    }
+                    encodingGroups[gi].items[ii].resetConversionState()
                 }
             },
             onFileDropToGroup: { groupID, urls in
@@ -709,7 +713,8 @@ struct ContentView: View {
 
     private func handleFileReset(_ index: Int, optionKeyPressed: Bool = false) {
         if index < droppedFiles.count {
-            guard droppedFiles[index].applicationJobID == nil || !isAnyConversionActive else { return }
+            guard droppedFiles[index].status != .waiting,
+                  droppedFiles[index].status != .converting else { return }
             if let source = ApplicationJobRowProjection.releaseTerminalOwnership(of: &droppedFiles[index]) {
                 dismissedApplicationJobSources.insert(source)
             }
@@ -727,6 +732,27 @@ struct ContentView: View {
                 droppedFiles[index].clearUserSettings(resetNameOverride: true)
                 droppedFiles[index].outputURL = expectedOutputURL(for: droppedFiles[index], preset: selectedPreset)
             }
+        }
+    }
+
+    private func handleGroupItemReset(_ itemID: UUID, optionKeyPressed: Bool = false) {
+        guard let gi = encodingGroups.firstIndex(where: { $0.items.contains(where: { $0.id == itemID }) }),
+              let ii = encodingGroups[gi].items.firstIndex(where: { $0.id == itemID }) else { return }
+        guard encodingGroups[gi].items[ii].status != .waiting,
+              encodingGroups[gi].items[ii].status != .converting else { return }
+        if let source = ApplicationJobRowProjection.releaseTerminalOwnership(of: &encodingGroups[gi].items[ii]) {
+            dismissedApplicationJobSources.insert(source)
+        }
+        if let operationID = encodingGroups[gi].items[ii].analyticsOperationID {
+            Task { await AnalyticsService.shared.cancelAnalysis(operationID: operationID) }
+        }
+        encodingGroups[gi].items[ii].resetConversionState()
+
+        let resetClearsSettings = UserDefaults.standard.bool(forKey: AppConstants.resetClearsSettingsKey)
+        let shouldClearSettings = optionKeyPressed ? !resetClearsSettings : resetClearsSettings
+
+        if shouldClearSettings {
+            encodingGroups[gi].items[ii].clearUserSettings(resetNameOverride: true)
         }
     }
 
@@ -756,6 +782,7 @@ struct ContentView: View {
                 showCaptureSheet: .constant(false)
             ))
             .background(keyboardShortcutHandler)
+            .background(MainWindowAttachmentView())
             .modifier(ContentViewLifecycle(
                 hasInitializedPreset: $hasInitializedPreset,
                 hasUserChangedPreset: $hasUserChangedPreset,
@@ -2714,6 +2741,10 @@ struct ContentView: View {
     /// Returns true once the work was either accepted by the shared service or
     /// rejected there and made visibly failed. False means the v1 contract could
     /// not represent the rows and the caller should use the established path.
+    ///
+    /// Each manual queue item is submitted as its own single-source job so the
+    /// per-row cancel button cancels only that item while the toolbar cancel
+    /// cancels every active job in the queue.
     @MainActor
     private func submitManualApplicationJobIfSupported(
         items: [VideoItem],
@@ -2722,7 +2753,7 @@ struct ContentView: View {
         waitForCompletion: Bool = false
     ) async -> Bool {
         let effectivePreset = preset ?? selectedPreset
-        guard let request = ManualApplicationJobBridge.makeRequest(
+        guard let requests = ManualApplicationJobBridge.makeRequests(
             items: items,
             destinationFolderURL: currentOutputFolder,
             preset: effectivePreset,
@@ -2732,60 +2763,83 @@ struct ContentView: View {
         }
 
         let submissionGeneration = manualSubmissionGeneration
-        ManualApplicationJobBridge.persistFileAccess(for: request)
-        pendingManualApplicationJobItems[request.requestID] = items.map(\.id)
+        for (item, request) in zip(items, requests) {
+            ManualApplicationJobBridge.persistFileAccess(for: request)
+            pendingManualApplicationJobItems[request.requestID] = [item.id]
+        }
 
-        do {
-            let acceptance = try await ApplicationJobService.shared.planAndSubmit(request)
+        var submittedJobIDs: [ApplicationJobID] = []
+        for (item, request) in zip(items, requests) {
             if submissionGeneration != manualSubmissionGeneration {
-                _ = try? await ApplicationJobService.shared.requestCancellation(acceptance.record.id)
-            }
-            let record = try await ApplicationJobService.shared.record(for: acceptance.record.id)
-                ?? acceptance.record
-            if !record.state.isTerminal {
-                activeApplicationJobIDs.insert(record.id)
-            }
-            let outputs = try await ApplicationJobService.shared.plannedOutputURLs(for: record.id)
-            let locations = applicationQueueLocations()
-            for (sourceIndex, item) in items.enumerated() {
-                guard let index = locations[item.id] else {
-                    dismissApplicationJobSource(record.id, sourceIndex: sourceIndex)
-                    continue
+                pendingManualApplicationJobItems.removeValue(forKey: request.requestID)
+                if let location = applicationQueueLocations()[item.id] {
+                    var cancelled = applicationQueueItem(at: location)
+                    if cancelled.status == .waiting, cancelled.applicationJobID == nil {
+                        cancelled.status = .cancelled
+                        cancelled.progress = 0
+                        switch location {
+                        case .file(let index): droppedFiles[index] = cancelled
+                        case .group(let group, let index): encodingGroups[group].items[index] = cancelled
+                        }
+                    }
                 }
-                let outputURL = outputs.indices.contains(sourceIndex) ? outputs[sourceIndex] : nil
-                applyApplicationJob(
-                    record,
-                    sourceIndex: sourceIndex,
-                    outputURL: outputURL,
-                    at: index
-                )
+                continue
             }
-            pendingManualApplicationJobItems.removeValue(forKey: request.requestID)
-            if waitForCompletion, !record.state.isTerminal {
-                for await records in await ApplicationJobService.shared.recordUpdates() {
-                    if records.first(where: { $0.id == record.id })?.state.isTerminal == true { break }
+
+            do {
+                let acceptance = try await ApplicationJobService.shared.planAndSubmit(request)
+                if submissionGeneration != manualSubmissionGeneration {
+                    _ = try? await ApplicationJobService.shared.requestCancellation(acceptance.record.id)
                 }
-            }
-        } catch {
-            let message = ApplicationAgentToolFailure(error: error).message
-            let locations = applicationQueueLocations()
-            for item in items {
-                guard let location = locations[item.id] else { continue }
-                var failed = applicationQueueItem(at: location)
-                guard failed.status == .waiting, failed.applicationJobID == nil else { continue }
-                failed.status = .failed
-                failed.progress = 0
-                failed.statusMessage = "Shared job submission failed"
-                failed.conversionError = message
-                failed.applicationJobOrigin = .manual
-                failed.applicationPresetID = ApplicationPresetID(exportPreset: effectivePreset)
-                switch location {
-                case .file(let index): droppedFiles[index] = failed
-                case .group(let group, let index): encodingGroups[group].items[index] = failed
+                let record = try await ApplicationJobService.shared.record(for: acceptance.record.id)
+                    ?? acceptance.record
+                if !record.state.isTerminal {
+                    activeApplicationJobIDs.insert(record.id)
+                    submittedJobIDs.append(record.id)
                 }
+                let outputs = try await ApplicationJobService.shared.plannedOutputURLs(for: record.id)
+                let locations = applicationQueueLocations()
+                if let index = locations[item.id] {
+                    applyApplicationJob(
+                        record,
+                        sourceIndex: 0,
+                        outputURL: outputs.first,
+                        at: index
+                    )
+                } else {
+                    dismissApplicationJobSource(record.id, sourceIndex: 0)
+                }
+                pendingManualApplicationJobItems.removeValue(forKey: request.requestID)
+            } catch {
+                let message = ApplicationAgentToolFailure(error: error).message
+                if let location = applicationQueueLocations()[item.id] {
+                    var failed = applicationQueueItem(at: location)
+                    if failed.status == .waiting, failed.applicationJobID == nil {
+                        failed.status = .failed
+                        failed.progress = 0
+                        failed.statusMessage = "Shared job submission failed"
+                        failed.conversionError = message
+                        failed.applicationJobOrigin = .manual
+                        failed.applicationPresetID = ApplicationPresetID(exportPreset: effectivePreset)
+                        switch location {
+                        case .file(let index): droppedFiles[index] = failed
+                        case .group(let group, let index): encodingGroups[group].items[index] = failed
+                        }
+                    }
+                }
+                pendingManualApplicationJobItems.removeValue(forKey: request.requestID)
+                Self.logger.error("Shared manual submission failed: \(error.localizedDescription, privacy: .public)")
             }
-            pendingManualApplicationJobItems.removeValue(forKey: request.requestID)
-            Self.logger.error("Shared manual submission failed: \(error.localizedDescription, privacy: .public)")
+        }
+
+        if waitForCompletion, !submittedJobIDs.isEmpty {
+            let pendingIDs = Set(submittedJobIDs)
+            for await records in await ApplicationJobService.shared.recordUpdates() {
+                let allDone = pendingIDs.allSatisfy { id in
+                    records.first(where: { $0.id == id })?.state.isTerminal ?? true
+                }
+                if allDone { break }
+            }
         }
         return true
     }
@@ -2861,9 +2915,7 @@ struct ContentView: View {
     private func cancelConversion() async {
         manualSubmissionGeneration &+= 1
         let applicationJobIDs = activeApplicationJobIDs
-        for jobID in applicationJobIDs {
-            _ = try? await ApplicationJobService.shared.requestCancellation(jobID)
-        }
+        _ = try? await ApplicationJobService.shared.requestCancellation(applicationJobIDs)
         await ConversionManager.shared.cancelAllConversions()
 
         // Cancel waiting group items too (they won't be reached since isConverting is cleared)

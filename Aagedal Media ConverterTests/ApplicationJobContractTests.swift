@@ -5816,6 +5816,111 @@ final class ApplicationJobContractTests: XCTestCase {
         let lastRecord = try await service.record(for: jobID)
         return try XCTUnwrap(lastRecord)
     }
+
+    func testCancellingFirstQueuedManualJobLeavesRemainingJobsRunning() async throws {
+        let directory = try makeTemporaryDirectory()
+        let firstSource = directory.appendingPathComponent("first.mov")
+        let secondSource = directory.appendingPathComponent("second.mov")
+        let thirdSource = directory.appendingPathComponent("third.mov")
+        for source in [firstSource, secondSource, thirdSource] {
+            try Data("source".utf8).write(to: source)
+        }
+        let harness = ApplicationJobExecutorHarness(blocksFirstExecution: true)
+        let service = makeExecutingService(harness: harness)
+
+        let firstJob = try await service.planAndSubmit(
+            makeRequest(sourceURLs: [firstSource], destinationFolderURL: directory, idempotencyKey: nil)
+        ).record
+        let secondJob = try await service.planAndSubmit(
+            makeRequest(sourceURLs: [secondSource], destinationFolderURL: directory, idempotencyKey: nil)
+        ).record
+        let thirdJob = try await service.planAndSubmit(
+            makeRequest(sourceURLs: [thirdSource], destinationFolderURL: directory, idempotencyKey: nil)
+        ).record
+
+        _ = try await waitForRecord(service: service, jobID: firstJob.id, state: .running)
+        _ = try await service.requestCancellation(firstJob.id)
+
+        let firstFinal = try await waitForRecord(service: service, jobID: firstJob.id, state: .cancelled)
+        let secondFinal = try await waitForRecord(service: service, jobID: secondJob.id, state: .succeeded)
+        let thirdFinal = try await waitForRecord(service: service, jobID: thirdJob.id, state: .succeeded)
+
+        XCTAssertEqual(firstFinal.state, .cancelled)
+        XCTAssertEqual(secondFinal.state, .succeeded)
+        XCTAssertEqual(thirdFinal.state, .succeeded)
+        let snapshot = await harness.snapshot()
+        XCTAssertEqual(snapshot.startedIDs, [firstJob.id, secondJob.id, thirdJob.id])
+        XCTAssertEqual(snapshot.cancelledIDs, [firstJob.id])
+    }
+
+    func testCancellingSecondQueuedManualJobLeavesFirstAndThirdSucceeding() async throws {
+        let directory = try makeTemporaryDirectory()
+        let firstSource = directory.appendingPathComponent("first.mov")
+        let secondSource = directory.appendingPathComponent("second.mov")
+        let thirdSource = directory.appendingPathComponent("third.mov")
+        for source in [firstSource, secondSource, thirdSource] {
+            try Data("source".utf8).write(to: source)
+        }
+        let harness = ApplicationJobExecutorHarness(blocksFirstExecution: true)
+        let service = makeExecutingService(harness: harness)
+
+        let firstJob = try await service.planAndSubmit(
+            makeRequest(sourceURLs: [firstSource], destinationFolderURL: directory, idempotencyKey: nil)
+        ).record
+        let secondJob = try await service.planAndSubmit(
+            makeRequest(sourceURLs: [secondSource], destinationFolderURL: directory, idempotencyKey: nil)
+        ).record
+        let thirdJob = try await service.planAndSubmit(
+            makeRequest(sourceURLs: [thirdSource], destinationFolderURL: directory, idempotencyKey: nil)
+        ).record
+
+        _ = try await waitForRecord(service: service, jobID: firstJob.id, state: .running)
+        let cancelledSecond = try await service.requestCancellation(secondJob.id)
+        XCTAssertEqual(cancelledSecond.state, .cancelled)
+
+        await harness.releaseFirstExecution()
+
+        let firstFinal = try await waitForRecord(service: service, jobID: firstJob.id, state: .succeeded)
+        let thirdFinal = try await waitForRecord(service: service, jobID: thirdJob.id, state: .succeeded)
+
+        XCTAssertEqual(firstFinal.state, .succeeded)
+        XCTAssertEqual(thirdFinal.state, .succeeded)
+        let snapshot = await harness.snapshot()
+        XCTAssertEqual(snapshot.startedIDs, [firstJob.id, thirdJob.id])
+    }
+
+    func testBatchCancellationCancelsQueuedJobsBeforeActiveWithoutStartingQueuedWork() async throws {
+        let directory = try makeTemporaryDirectory()
+        let firstSource = directory.appendingPathComponent("first.mov")
+        let secondSource = directory.appendingPathComponent("second.mov")
+        let thirdSource = directory.appendingPathComponent("third.mov")
+        for source in [firstSource, secondSource, thirdSource] {
+            try Data("source".utf8).write(to: source)
+        }
+        let harness = ApplicationJobExecutorHarness(blocksFirstExecution: true)
+        let service = makeExecutingService(harness: harness)
+
+        let firstJob = try await service.planAndSubmit(
+            makeRequest(sourceURLs: [firstSource], destinationFolderURL: directory, idempotencyKey: nil)
+        ).record
+        let secondJob = try await service.planAndSubmit(
+            makeRequest(sourceURLs: [secondSource], destinationFolderURL: directory, idempotencyKey: nil)
+        ).record
+        let thirdJob = try await service.planAndSubmit(
+            makeRequest(sourceURLs: [thirdSource], destinationFolderURL: directory, idempotencyKey: nil)
+        ).record
+
+        _ = try await waitForRecord(service: service, jobID: firstJob.id, state: .running)
+        _ = try await service.requestCancellation([firstJob.id, secondJob.id, thirdJob.id])
+
+        _ = try await waitForRecord(service: service, jobID: firstJob.id, state: .cancelled)
+        _ = try await waitForRecord(service: service, jobID: secondJob.id, state: .cancelled)
+        _ = try await waitForRecord(service: service, jobID: thirdJob.id, state: .cancelled)
+
+        let snapshot = await harness.snapshot()
+        XCTAssertEqual(snapshot.startedIDs, [firstJob.id])
+        XCTAssertEqual(snapshot.cancelledIDs, [firstJob.id])
+    }
 }
 
 private final class ApplicationAgentDefaultsFixture: @unchecked Sendable {

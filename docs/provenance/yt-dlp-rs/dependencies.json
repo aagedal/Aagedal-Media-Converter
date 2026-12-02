@@ -457,7 +457,7 @@
   },
   {
     "name": "cookie",
-    "version": "0.18.2",
+    "version": "0.18.3",
     "license": "MIT OR Apache-2.0",
     "repository": "https://github.com/SergioBenitez/cookie-rs",
     "source": "registry+https://github.com/rust-lang/crates.io-index",
@@ -862,7 +862,7 @@
   },
   {
     "name": "form_urlencoded",
-    "version": "1.2.2",
+    "version": "1.2.3",
     "license": "MIT OR Apache-2.0",
     "repository": "https://github.com/servo/rust-url",
     "source": "registry+https://github.com/rust-lang/crates.io-index",
@@ -3007,7 +3007,7 @@
   },
   {
     "name": "url",
-    "version": "2.5.8",
+    "version": "2.5.9",
     "license": "MIT OR Apache-2.0",
     "repository": "https://github.com/servo/rust-url",
     "source": "registry+https://github.com/rust-lang/crates.io-index",

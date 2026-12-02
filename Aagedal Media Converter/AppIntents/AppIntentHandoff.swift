@@ -250,6 +250,107 @@ enum ManualApplicationJobBridge {
         return request
     }
 
+    /// Builds one single-source request per manual queue item so each row owns
+    /// its own cancellation and failure lifecycle while the shared service still
+    /// executes the queue sequentially in order.
+    static func makeRequests(
+        items: [VideoItem],
+        destinationFolderURL: URL,
+        preset: ExportPreset,
+        mergeClipsEnabled: Bool,
+        capturedAt: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) -> [ApplicationConversionRequest]? {
+        let destinationSettings = OutputDestinationSettings(defaults: defaults)
+        guard !mergeClipsEnabled,
+              let presetID = ApplicationPresetID(exportPreset: preset),
+              presetID.supportsManualSharedExecution,
+              !items.isEmpty,
+              items.allSatisfy({ isRepresentable($0, preset: preset, defaults: defaults) }) else {
+            return nil
+        }
+
+        // Preserve the UI's collision-safe repeat-export behavior. Exact shared
+        // plans intentionally reject existing outputs; the established executor
+        // reserves a unique sibling name instead of overwriting the old export.
+        guard !items.contains(where: \.outputFileExists) else { return nil }
+
+        let generated = GeneratedVideoSettings(preset: preset, defaults: defaults).requests(for: items)
+        guard generated.waveform == nil, generated.synthesized == nil else { return nil }
+
+        var sources = Set<URL>()
+        guard items.allSatisfy({ sources.insert($0.url.standardizedFileURL).inserted }) else {
+            return nil
+        }
+
+        let baseSettings = ApplicationPresetSettings(presetID: presetID, defaults: defaults)
+        let usesCounter = baseSettings.fileName.fileNamePreferences.customTemplateUsesCounter
+        if usesCounter {
+            for (index, item) in items.enumerated() {
+                let expected = baseSettings.fileName.counterStart.addingReportingOverflow(index)
+                guard !expected.overflow, item.customCounterValue == expected.partialValue else {
+                    return nil
+                }
+            }
+        }
+
+        var requests: [ApplicationConversionRequest] = []
+        requests.reserveCapacity(items.count)
+        for item in items {
+            let destinationFolder: URL?
+            if destinationSettings.saveNextToOriginal {
+                guard let path = destinationSettings.resolveFolder(
+                    for: item.url,
+                    defaultOutputFolder: destinationFolderURL.path,
+                    presetSuffix: baseSettings.fileName.presetSuffix
+                ) else { return nil }
+                destinationFolder = URL(fileURLWithPath: path, isDirectory: true)
+            } else {
+                destinationFolder = nil
+            }
+            let itemSettings = usesCounter
+                ? ApplicationPresetSettings(
+                    presetID: presetID,
+                    defaults: defaults,
+                    counterStartOverride: item.customCounterValue
+                )
+                : baseSettings
+            let sourceSetting = ApplicationSourceExecutionSettings(
+                sourceURL: item.url,
+                destinationFolderURL: destinationFolder,
+                comment: item.comment,
+                metadataEditorSettings: item.metadataEditorSettings,
+                includeDateTag: item.includeDateTag,
+                timecodeConfig: item.timecodeConfig,
+                trimStart: item.trimStart,
+                trimEnd: item.trimEnd,
+                cropConfig: item.cropConfig,
+                isMuted: item.isMuted,
+                audioRoutingConfig: item.audioRoutingConfig,
+                outputBaseNameOverride: item.outputFileNameOverride
+            )
+            let request = ApplicationConversionRequest(
+                origin: .manual,
+                requesterID: requesterID,
+                sourceURLs: [item.url],
+                destinationFolderURL: destinationFolderURL,
+                presetID: presetID,
+                presetSettings: itemSettings,
+                executionSettings: ApplicationRequestExecutionSettings(
+                    includeDateTag: item.includeDateTag,
+                    timecodeConfig: item.timecodeConfig,
+                    defaults: defaults
+                ),
+                sourceSettings: [sourceSetting],
+                capturedAt: capturedAt,
+                defaults: defaults
+            )
+            guard (try? ApplicationJobRegistry.validate(request)) != nil else { return nil }
+            requests.append(request)
+        }
+        return requests
+    }
+
     /// Prepare names on a copy; rejected groups keep every original setting.
     static func representableGroupItems(_ group: EncodingGroup) -> [VideoItem]? {
         guard !group.concatEnabled, !group.conformanceMergeEnabled,

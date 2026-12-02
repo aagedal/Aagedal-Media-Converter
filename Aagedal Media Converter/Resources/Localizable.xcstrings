@@ -80355,7 +80355,6 @@
       }
     },
     "Keyframes unavailable for this clip. Using frame snapping." : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -157147,61 +157146,61 @@
         }
       }
     },
-    "Use yt-dlp-rs for supported sites (beta)" : {
+    "Use yt-dlp-rs for supported sites" : {
       "comment" : "Toggle that routes downloads from supported sites to yt-dlp-rs.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "yt-dlp-rs für unterstützte Websites verwenden (Beta)"
+            "value" : "yt-dlp-rs für unterstützte Websites verwenden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Usar yt-dlp-rs en sitios compatibles (beta)"
+            "value" : "Usar yt-dlp-rs en sitios compatibles"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Utiliser yt-dlp-rs pour les sites pris en charge (bêta)"
+            "value" : "Utiliser yt-dlp-rs pour les sites pris en charge"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Usa yt-dlp-rs per i siti supportati (beta)"
+            "value" : "Usa yt-dlp-rs per i siti supportati"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "対応サイトで yt-dlp-rs を使用（ベータ）"
+            "value" : "対応サイトで yt-dlp-rs を使用"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "지원되는 사이트에 yt-dlp-rs 사용(베타)"
+            "value" : "지원되는 사이트에 yt-dlp-rs 사용"
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Bruk yt-dlp-rs for støttede nettsteder (beta)"
+            "value" : "Bruk yt-dlp-rs for støttede nettsteder"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Usar yt-dlp-rs em sites compatíveis (beta)"
+            "value" : "Usar yt-dlp-rs em sites compatíveis"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "对支持的网站使用 yt-dlp-rs（测试版）"
+            "value" : "对支持的网站使用 yt-dlp-rs"
           }
         }
       }
@@ -157325,7 +157324,7 @@
       }
     },
     "yt-dlp-rs" : {
-      "comment" : "Link to the yt-dlp-rs project.",
+      "comment" : "Settings section header and project link for the bundled yt-dlp-rs downloader.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -157379,65 +157378,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "yt-dlp-rs"
-          }
-        }
-      }
-    },
-    "yt-dlp-rs (Beta)" : {
-      "comment" : "Settings section header for the bundled yt-dlp-rs downloader.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "yt-dlp-rs (Beta)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "yt-dlp-rs (beta)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "yt-dlp-rs (bêta)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "yt-dlp-rs (beta)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "yt-dlp-rs（ベータ）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "yt-dlp-rs(베타)"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "yt-dlp-rs (beta)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "yt-dlp-rs (beta)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "yt-dlp-rs（测试版）"
           }
         }
       }

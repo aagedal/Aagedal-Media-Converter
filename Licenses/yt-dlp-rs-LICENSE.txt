@@ -1,8 +1,8 @@
 yt-dlp-rs web-video downloader and dependencies
 
-yt-dlp-rs 1.0.0-rc.2, aarch64-apple-darwin, built by upstream CI with rustc 1.100.0 (0ef1bc386 2026-11-09).
+yt-dlp-rs 1.0.1, aarch64-apple-darwin, built by upstream CI with rustc 1.100.1 (20ddd0171 2026-11-25).
 Upstream: https://github.com/aagedal/yt-dlp-rs
-Release: https://github.com/aagedal/yt-dlp-rs/releases/tag/v1.0.0-rc.2
+Release: https://github.com/aagedal/yt-dlp-rs/releases/tag/v1.0.1
 yt-dlp-rs is released into the public domain (Unlicense).
 Normal and build dependency notices are retained below. Sources of the
 MPL-2.0 crates are included in the release source companion and are
@@ -11,7 +11,7 @@ The app remains GPL-3.0-or-later; upstream terms remain intact.
 
 
 ========================================================================
-yt-dlp-rs 1.0.0-rc.2
+yt-dlp-rs 1.0.1
 https://github.com/aagedal/yt-dlp-rs
 License: Unlicense
 ========================================================================
@@ -7500,7 +7500,7 @@ DEALINGS IN THE SOFTWARE.
 
 
 ========================================================================
-cookie 0.18.2
+cookie 0.18.3
 https://github.com/SergioBenitez/cookie-rs
 License: MIT OR Apache-2.0
 ========================================================================
@@ -13742,7 +13742,7 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ========================================================================
-form_urlencoded 1.2.2
+form_urlencoded 1.2.3
 https://github.com/servo/rust-url
 License: MIT OR Apache-2.0
 ========================================================================
@@ -40362,7 +40362,7 @@ LICENSE.txt
 
 
 ========================================================================
-url 2.5.8
+url 2.5.9
 https://github.com/servo/rust-url
 License: MIT OR Apache-2.0
 ========================================================================
@@ -43074,7 +43074,7 @@ DEALINGS IN THE SOFTWARE.
 
 
 ========================================================================
-rustc 1.100.0 (0ef1bc386 2026-11-09) standard library notices
+rustc 1.100.1 (20ddd0171 2026-11-25) standard library notices
 ========================================================================
 
 

@@ -71,6 +71,7 @@ final class ManagedToolVersioningTests: XCTestCase {
             matches: "2.5.4"
         ))
         XCTAssertTrue(ManagedToolPolicy.versionOutput("yt-dlp-rs 0.3.0-beta.1\n", matches: "0.3.0-beta.1"))
+        XCTAssertTrue(ManagedToolPolicy.versionOutput("yt-dlp-rs 1.0.1 (yt-dlp 2026.11.23)\n", matches: "1.0.1"))
         XCTAssertFalse(ManagedToolPolicy.versionOutput("yt-dlp-rs 0.3.0-beta.2\n", matches: "0.3.0-beta.1"))
         XCTAssertFalse(ManagedToolPolicy.versionOutput("yt-dlp-rs 0.3.0\n", matches: "0.3.0-beta.1"))
         XCTAssertFalse(ManagedToolPolicy.versionOutput("", matches: "2026.10.21"))

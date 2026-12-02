@@ -685,6 +685,39 @@ final class AppIntentHandoffTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: unusedDestination.path))
     }
 
+    func testManualBridgeMakeRequestsSplitsQueuePerItemAndPreservesCounters() throws {
+        let defaults = try makeIsolatedDefaults()
+        defaults.set(true, forKey: AppConstants.enableCustomFileNameTemplateKey)
+        defaults.set("{sourceName}_{counter}", forKey: AppConstants.customFileNameTemplateKey)
+        defaults.set(10, forKey: AppConstants.customFileNameCounterValueKey)
+        defaults.set(3, forKey: AppConstants.customFileNameCounterPaddingKey)
+
+        var firstItem = makeItem(url: first)
+        firstItem.comment = "First clip"
+        firstItem.customCounterValue = 10
+        var secondItem = makeItem(url: second)
+        secondItem.comment = "Second clip"
+        secondItem.trimStart = 1.5
+        secondItem.customCounterValue = 11
+
+        let requests = try XCTUnwrap(ManualApplicationJobBridge.makeRequests(
+            items: [firstItem, secondItem],
+            destinationFolderURL: folder,
+            preset: .h264,
+            mergeClipsEnabled: false,
+            defaults: defaults
+        ))
+        XCTAssertEqual(requests.count, 2)
+        XCTAssertEqual(requests[0].sourceURLs, [first])
+        XCTAssertEqual(requests[1].sourceURLs, [second])
+        XCTAssertNotEqual(requests[0].requestID, requests[1].requestID)
+        XCTAssertEqual(requests[0].sourceSettings?.first?.comment, "First clip")
+        XCTAssertEqual(requests[1].sourceSettings?.first?.comment, "Second clip")
+        XCTAssertEqual(requests[1].sourceSettings?.first?.trimStart, 1.5)
+        XCTAssertEqual(requests[0].presetSettings.fileName.counterStart, 10)
+        XCTAssertEqual(requests[1].presetSettings.fileName.counterStart, 11)
+    }
+
     private func makeItem(url: URL) -> VideoItem {
         VideoItem(
             url: url,

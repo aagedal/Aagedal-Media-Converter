@@ -46,6 +46,7 @@ struct VideoFileListView: View {
     var onDoubleClick: () -> Void
     var onDelete: (IndexSet) -> Void
     var onReset: (Int, Bool) -> Void
+    var onResetGroupItem: ((UUID, Bool) -> Void)? = nil
     var onCancelApplicationJob: ((ApplicationJobID) -> Void)? = nil
     var onDismissApplicationJobSource: ((ApplicationJobID, Int) -> Void)? = nil
     var preset: ExportPreset
@@ -250,6 +251,7 @@ struct VideoFileListView: View {
                     },
                     onDelete: onDelete,
                     onReset: onReset,
+                    onResetGroupItem: onResetGroupItem,
                     onCancelApplicationJob: onCancelApplicationJob,
                     onDismissApplicationJobSource: onDismissApplicationJobSource,
                     onOpenTrim: onOpenTrim,
@@ -772,15 +774,20 @@ struct VideoFileListView: View {
     }
     
     private func handleResetSelectedShortcut() {
-        // Works with single or multi-selection
-        let selectedIndices = selection.compactMap { selectedID in
+        // Works with single or multi-selection (top-level items and group children)
+        let selectedTopLevelIndices = selection.compactMap { selectedID in
             droppedFiles.firstIndex(where: { $0.id == selectedID })
         }.sorted()
 
-        guard !selectedIndices.isEmpty else { return }
-
-        for index in selectedIndices {
+        for index in selectedTopLevelIndices {
             onReset(index, false)
+        }
+
+        let topLevelIDs = Set(selectedTopLevelIndices.map { droppedFiles[$0].id })
+        for selectedID in selection where !topLevelIDs.contains(selectedID) {
+            if encodingGroups.contains(where: { $0.items.contains(where: { $0.id == selectedID }) }) {
+                onResetGroupItem?(selectedID, false)
+            }
         }
     }
 

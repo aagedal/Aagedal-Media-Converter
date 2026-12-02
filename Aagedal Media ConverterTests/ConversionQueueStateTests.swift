@@ -1162,4 +1162,127 @@ final class ApplicationJobRowProjectionTests: XCTestCase {
         // `out_time=` lines retain an ETA via lastSpeed instead of dropping to nil.
         XCTAssertTrue(collector.updates.allSatisfy { $0.1 != nil })
     }
+
+    @MainActor
+    func testPerItemResetButtonAndContextMenuAvailableForTerminalApplicationJobItems() {
+        let cell = VideoFileCellView()
+        let jobID = ApplicationJobID()
+
+        func makeConfig(
+            status: ConversionManager.ConversionStatus,
+            applicationJobID: ApplicationJobID?
+        ) -> VideoFileCellConfiguration {
+            VideoFileCellConfiguration(
+                itemID: UUID(),
+                name: "clip.mov",
+                duration: "00:00:10",
+                durationSeconds: 10,
+                formattedSize: "10 MB",
+                videoResolution: "1920×1080",
+                videoFrameRate: "25 fps",
+                videoIsInterlaced: false,
+                status: status,
+                progress: status == .done ? 1 : 0,
+                eta: nil,
+                statusMessage: nil,
+                conversionError: status == .failed ? "Failed" : nil,
+                applicationJobID: applicationJobID,
+                applicationJobOrigin: applicationJobID == nil ? nil : .manual,
+                applicationJobSettingsSummary: nil,
+                comment: "",
+                recursiveEncodingGenerations: nil,
+                includeDateTag: false,
+                outputURL: nil,
+                url: URL(fileURLWithPath: "/tmp/clip.mov"),
+                thumbnailImage: nil,
+                hasVideoStream: true,
+                isSelected: false,
+                isCompactMode: false,
+                showCommentField: false,
+                showDateTagButton: false,
+                isFocusedComment: false,
+                preset: .h264,
+                mergeClipsEnabled: false,
+                mergeClipsAvailable: false,
+                outputFileExists: false,
+                outputFileNameOverride: nil,
+                outputNameIndex: nil,
+                isDownloading: false,
+                downloadProgress: 0,
+                downloadHasProgress: false,
+                downloadSpeed: nil,
+                downloadError: nil,
+                fileAlreadyExistsPath: nil,
+                sourceURL: nil,
+                scheduledDownloadTime: nil,
+                autoEncodeAfterDownload: false,
+                isLiveStreamRecording: false,
+                downloadStopping: false,
+                uploadEnabled: false,
+                uploadSourceFile: false,
+                uploadStatus: .notQueued,
+                uploadProgress: 0,
+                subtitleEnabled: false,
+                subtitleStatus: .notQueued,
+                subtitleProgress: 0,
+                subtitleFilePath: nil,
+                subtitleMethod: .whisper,
+                hasBitmapSubtitles: false,
+                audioStreamCount: 1,
+                analyticsEnabled: false,
+                analyticsStatus: .notQueued,
+                analyticsProgress: 0,
+                hasAnalyticsResults: false,
+                isReadyForAnalytics: false,
+                canRunAnalyticsWithFilePicker: false,
+                isMuted: false,
+                hasCustomAudioRouting: false,
+                hasAdjustments: false,
+                hasSurroundAudio: false,
+                hasDownmix: false,
+                audioTrackCount: 1,
+                hasOutputSurroundWithoutDownmix: false,
+                hasTrim: false,
+                trimmedDuration: 10,
+                hasCrop: false,
+                cropPercentage: 0,
+                hasTimecodeConfig: false,
+                timecodeMode: nil,
+                loopPlayback: false,
+                waveformVideoEnabled: false,
+                isImageSequence: false,
+                isGroupChild: false,
+                isDCPPreset: false,
+                dcpMetadataTitle: nil,
+                showDCPAudioWarning: false,
+                isIMFPreset: false,
+                imfMetadataTitle: nil,
+                formattedOutputSize: nil,
+                isTranscriptionAvailable: false,
+                isUploadConfigured: false
+            )
+        }
+
+        // Terminal states must expose per-item reset even when backed by an ApplicationJobID.
+        for status: ConversionManager.ConversionStatus in [.done, .failed, .cancelled] {
+            let config = makeConfig(status: status, applicationJobID: jobID)
+            XCTAssertTrue(config.canResetStatus, "Expected canResetStatus for \(status)")
+            cell.configure(with: config, actionHandler: { _ in })
+            XCTAssertFalse(cell.resetButton.isHidden, "Expected reset button visible for \(status) with applicationJobID")
+            let resetMenuItem = cell.menu?.item(withTitle: "Reset")
+            XCTAssertNotNil(resetMenuItem)
+            XCTAssertTrue(resetMenuItem?.isEnabled ?? false, "Expected Reset context menu item enabled for \(status)")
+        }
+
+        // Active / waiting states must hide the reset button and disable the context menu item.
+        for status: ConversionManager.ConversionStatus in [.waiting, .converting] {
+            let config = makeConfig(status: status, applicationJobID: status == .converting ? jobID : nil)
+            XCTAssertFalse(config.canResetStatus, "Expected !canResetStatus for \(status)")
+            cell.configure(with: config, actionHandler: { _ in })
+            XCTAssertTrue(cell.resetButton.isHidden, "Expected reset button hidden for \(status)")
+            let resetMenuItem = cell.menu?.item(withTitle: "Reset")
+            XCTAssertNotNil(resetMenuItem)
+            XCTAssertFalse(resetMenuItem?.isEnabled ?? true, "Expected Reset context menu item disabled for \(status)")
+        }
+    }
 }

@@ -6,7 +6,7 @@ import Foundation
 
 /// The downloader binary used for one yt-dlp operation.
 enum YTDLPEngine: String, Sendable, Equatable {
-    /// The native Rust port (beta, bundled).
+    /// The native Rust port (bundled).
     case ytdlpRS = "yt-dlp-rs"
     /// Upstream Python yt-dlp.
     case ytdlp = "yt-dlp"

@@ -209,7 +209,7 @@ struct ApplicationFileNameSettings: Codable, Equatable, Sendable {
         case presetSuffix
     }
 
-    init(preset: ExportPreset, defaults: UserDefaults) {
+    init(preset: ExportPreset, defaults: UserDefaults, counterStartOverride: Int? = nil) {
         let settings = FileNameSettings(defaults: defaults).snapshot
         let context = FileNameTemplateContext(preset: preset, defaults: defaults)
         processingEnabled = settings.isEnabled
@@ -225,7 +225,8 @@ struct ApplicationFileNameSettings: Codable, Equatable, Sendable {
         template = settings.template
         dateFormat = settings.dateFormat
         counterPadding = settings.counterPadding
-        counterStart = defaults.object(forKey: AppConstants.customFileNameCounterValueKey) as? Int
+        counterStart = counterStartOverride
+            ?? defaults.object(forKey: AppConstants.customFileNameCounterValueKey) as? Int
             ?? AppConstants.defaultCustomFileNameCounterValue
         presetSuffix = context.presetSuffix
     }
@@ -484,14 +485,22 @@ struct ApplicationPresetSettings: Codable, Equatable, Sendable {
         outputIsDirectory = nil
     }
 
-    init(presetID: ApplicationPresetID, defaults: UserDefaults = .standard) {
+    init(
+        presetID: ApplicationPresetID,
+        defaults: UserDefaults = .standard,
+        counterStartOverride: Int? = nil
+    ) {
         let preset = presetID.exportPreset
         self.presetID = presetID
         preserveMetadata = preset.preservesOriginalMetadata(defaults: defaults)
         keepSubtitles = preset != .streamCopy
             && preset != .audioOnly
             && defaults.bool(forKey: AppConstants.keepSubtitlesKey)
-        fileName = ApplicationFileNameSettings(preset: preset, defaults: defaults)
+        fileName = ApplicationFileNameSettings(
+            preset: preset,
+            defaults: defaults,
+            counterStartOverride: counterStartOverride
+        )
         capturedCodec = CodecExportSettings(preset: preset, defaults: defaults)
         capturedAV2 = preset == .av2 ? AV2Settings(defaults: defaults) : nil
         capturedDCP = preset == .dcp ? DCPSettings(defaults: defaults) : nil
@@ -3183,6 +3192,50 @@ actor ApplicationJobService {
         }
         try await persistAndPublishRecords()
         return record
+    }
+
+    /// Cancels multiple jobs together, cancelling queued jobs before any
+    /// currently executing job so queued work never starts while the active
+    /// job is tearing down.
+    @discardableResult
+    func requestCancellation(
+        _ jobIDs: some Collection<ApplicationJobID>,
+        now: Date = Date()
+    ) async throws -> [ApplicationJobRecord] {
+        guard !jobIDs.isEmpty else { return [] }
+        try await ensureRestored(now: now)
+        let uniqueIDs = Array(Set(jobIDs))
+        let activeID = activeExecutionJobID
+        let ordered = uniqueIDs.sorted { lhs, rhs in
+            (lhs == activeID ? 1 : 0) < (rhs == activeID ? 1 : 0)
+        }
+        var records: [ApplicationJobRecord] = []
+        var jobsToSignal: [ApplicationJobID] = []
+        for jobID in ordered {
+            guard let record = try? await registry.requestCancellation(jobID, now: now) else {
+                continue
+            }
+            records.append(record)
+            if record.state.isTerminal {
+                releaseOutputReservations(for: jobID)
+            } else if record.state == .cancelling,
+                      activeExecutionJobID == jobID,
+                      !cancellationSignals.contains(jobID) {
+                cancellationSignals.insert(jobID)
+                jobsToSignal.append(jobID)
+            }
+        }
+        if let executor {
+            for jobID in jobsToSignal {
+                Task {
+                    await executor.cancel(jobID)
+                }
+            }
+        }
+        if !records.isEmpty {
+            try await persistAndPublishRecords()
+        }
+        return records
     }
 
     @discardableResult

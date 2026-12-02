@@ -144,6 +144,7 @@ struct VideoQueueTableView: NSViewRepresentable {
     // Callbacks
     var onDelete: (IndexSet) -> Void
     var onReset: (Int, Bool) -> Void
+    var onResetGroupItem: ((UUID, Bool) -> Void)? = nil
     var onCancelApplicationJob: ((ApplicationJobID) -> Void)? = nil
     var onDismissApplicationJobSource: ((ApplicationJobID, Int) -> Void)? = nil
     var onOpenTrim: ((UUID) -> Void)?
@@ -1394,6 +1395,10 @@ struct VideoQueueTableView: NSViewRepresentable {
                     )
                     if let idx = parent.droppedFiles.firstIndex(where: { $0.id == itemID }) {
                         parent.onReset(idx, optionKeyPressed)
+                    } else if parent.encodingGroups.contains(where: {
+                        $0.items.contains(where: { $0.id == itemID })
+                    }) {
+                        parent.onResetGroupItem?(itemID, optionKeyPressed)
                     }
                 }
             case .cancel:
